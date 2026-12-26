@@ -13,6 +13,7 @@ function idleVoice() {
   session.button.setAttribute('aria-pressed','false')
   session.field.readOnly = false
   $('save').disabled = false
+  session.field.oninput?.()
   return session
 }
 function cancelVoice() {
@@ -25,7 +26,7 @@ window.skyTranscript = (id,text,error,final=true)=>{
   if (listening?.id !== id) return
   const {field,previous} = listening
   if (text?.trim()) field.value = [previous,text.trim()].filter(Boolean).join(' ')
-  if (!final) return
+  if (!final) {field.oninput?.();return}
   idleVoice()
   $('error').textContent = error || ''
 }
@@ -45,6 +46,7 @@ function dictate(button,field) {
   button.setAttribute('aria-pressed','true')
   field.readOnly=true
   $('save').disabled=true
+  field.oninput?.()
   session.timeout=setTimeout(()=>{
     if (listening?.id!==id) return
     cancelVoice()
@@ -102,8 +104,9 @@ $('read').onclick=()=>{
   reading={id,timeout:setTimeout(stopReading,300000)}
   $('read').textContent='Stop reading'
   $('read').setAttribute('aria-pressed','true')
-  if(native){send({type:'read',id,message:text});return}
+  if(native){send({type:'read',id,message:text,rate:window.skyRate||1});return}
   const utterance=new SpeechSynthesisUtterance(text)
+  utterance.rate=window.skyRate||1
   utterance.onend=()=>finishReading(id,false)
   utterance.onerror=()=>finishReading(id,true)
   window.speechSynthesis.speak(utterance)

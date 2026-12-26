@@ -18,11 +18,14 @@ public final class MainActivity extends Activity {
     private boolean ready;
     private String pending;
 
+    private static final int PHOTO = 726;
+    private ValueCallback<Uri[]> photoCallback;
     private static final int VOICE = 725;
     private int listening;
     private int reading;
     private TextToSpeech speaker;
     private boolean speakerReady;
+    private float speechRate=1.0f;
     private String pendingSpeech;
 
     private void transcript(int id, String text, String error) {
@@ -44,6 +47,13 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int status,Intent data) {
         super.onActivityResult(code,status,data);
+        if (code==PHOTO && photoCallback!=null) {
+            Uri image=status==RESULT_OK && data!=null ? data.getData() : null;
+            boolean allowed=image!=null && "content".equals(image.getScheme());
+            photoCallback.onReceiveValue(allowed ? new Uri[]{image} : null);
+            photoCallback=null;
+            return;
+        }
         if (code != VOICE || listening == 0) return;
         java.util.ArrayList<String> results = data == null ? null :
             data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
@@ -84,6 +94,7 @@ public final class MainActivity extends Activity {
         }));
     }
     private void play() {
+        speaker.setSpeechRate(speechRate);
         int limit=TextToSpeech.getMaxSpeechInputLength()-1;
         for (int start=0;start<pendingSpeech.length();) {
             int end=Math.min(start+limit,pendingSpeech.length());
@@ -121,6 +132,22 @@ public final class MainActivity extends Activity {
         setContentView(view);
         WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        view.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> callback,FileChooserParams params){
+                if (photoCallback!=null) return false;
+                photoCallback=callback;
+                Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("image/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/png","image/jpeg","image/webp"});
+                try { startActivityForResult(picker,PHOTO); }
+                catch(ActivityNotFoundException e){
+                    photoCallback=null;
+                    callback.onReceiveValue(null);
+                    toast("No image picker available.");
+                }
+                return true;
+            }
+        });
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setBlockNetworkLoads(true);
@@ -182,7 +209,7 @@ public final class MainActivity extends Activity {
                     finishActivity(VOICE);
                 }
                 return;
-            case "read": speak(item.getInt("id"),text); return;
+            case "read": speechRate=(float)Math.max(.8,Math.min(1.3,item.optDouble("rate",1))); speak(item.getInt("id"),text); return;
             case "stopReading": stopReading(); return;
             case "sms":
             case "call":
@@ -223,6 +250,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onDestroy() {
         if(speaker!=null)speaker.shutdown();
+        if(photoCallback!=null) photoCallback.onReceiveValue(null);
         view.removeJavascriptInterface("SkyMindAndroid");
         view.destroy();
         super.onDestroy();

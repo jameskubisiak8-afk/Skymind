@@ -95,3 +95,48 @@ test('iPhone Home Screen uses an authenticated manifest, a clean start URL and m
   }
   assert.doesNotMatch(readFileSync(new URL('./out/index.html',import.meta.url),'utf8'),/rel="manifest"/)
 })
+
+const planner = vm.runInNewContext(['plan','commands'].map(name=>readFileSync(new URL('./ui/'+name+'.js',import.meta.url),'utf8')).join('\n')+'\nsuggestPlan',{btoa,atob})
+test('instant planning handles multiple commands, edits, reordering and ambiguity',()=>{
+  const now=new Date(2030,2,20,8,0)
+  const {actions}=planner('Directions to the station then text I am on my way',[],now)
+  assert.equal(actions[0].destination,'the station')
+  assert.equal(actions[1].message,'I am on my way')
+  const edited=planner('Change the message to See you soon',actions,now)
+  assert.equal(edited.actions[1].message,'See you soon')
+  assert.equal(planner('Move step 2 to 1',actions,now).actions[0].type,'sms')
+  assert.equal(actions[1].message,'I am on my way')
+  assert.equal(planner('Call Mum',[],now),null)
+  assert.equal(planner('Call 5551234 then email someone',[],now),null)
+  assert.equal(planner('Lunch tomorrow at 1',[],now),null)
+  assert.equal(planner('Call *123#',[],now),null)
+  assert.equal(planner('Text +1 415 555 0100 saying See you',[],now).actions[0].message,'See you')
+  assert.equal(planner('Email a@example.com saying Thanks',[],now).actions[0].email,'a@example.com')
+})
+test('calendar commands use local time and preserve duration when moved',()=>{
+  const now=new Date(2030,2,20,8,0)
+  const {actions}=planner('Schedule lunch tomorrow at 1 pm for 30 minutes',[],now)
+  assert.equal(actions[0].title,'lunch')
+  assert.equal(actions[0].start,new Date(2030,2,21,13,0).toISOString())
+  const moved=planner('Move it 30 minutes later',actions,now)
+  assert.equal(moved.actions[0].end,new Date(2030,2,21,14,0).toISOString())
+  assert.equal(planner('Lunch today at 7 am',[],now),null)
+  assert.equal(planner('Meet today at 14:95',[],now),null)
+})
+test('guide links carry validated coordinates and text only',async()=>{
+  const name='guide_phone_screen'
+  assert.ok((await rpc('tools/list')).tools.some(t=>t.name===name))
+  const guide=steps=>rpc('tools/call',{name,arguments:{steps}})
+  const ok=await guide([{instruction:'Choose Settings',x:0,y:100,image:'ignored'},{instruction:'Next screen'}])
+  const encoded=ok.content[0].text.match(/#guide=([\w-]+)/)[1]
+  assert.deepEqual(JSON.parse(Buffer.from(encoded,'base64url').toString()),[{instruction:'Choose Settings',x:0,y:100},{instruction:'Next screen'}])
+  for(const bad of [[],[{instruction:'Hi',x:1}],[{instruction:'Hi',x:101,y:50}],[{instruction:' '}]]){
+    assert.equal((await guide(bad)).isError,true)
+  }
+})
+test('show me requests identify only existing controls',()=>{
+  const locate=vm.runInNewContext(readFileSync(new URL('./ui/commands.js',import.meta.url),'utf8')+'\nlocateControl')
+  assert.equal(locate('Where do I add an event?')[0],'calendar')
+  assert.equal(locate('Show me how to change the reading speed')[0],'settings')
+  assert.equal(locate('Where do I change the settings in another app?'),undefined)
+})

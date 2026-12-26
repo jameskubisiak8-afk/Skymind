@@ -150,7 +150,7 @@ final class PhoneController: UIViewController, AVSpeechSynthesizerDelegate, WKSc
         speaker.delegate = self
         NotificationCenter.default.addObserver(self, selector: #selector(pauseSpeech), name: UIApplication.didEnterBackgroundNotification, object: nil)
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
+        config.websiteDataStore = .default()
         config.userContentController.add(self, name: "sky")
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
@@ -213,6 +213,8 @@ final class PhoneController: UIViewController, AVSpeechSynthesizerDelegate, WKSc
             speaker.stopSpeaking(at: .immediate)
             reading = item["id"] as? Int
             let words = AVSpeechUtterance(string: text)
+            let rate = item["rate"] as? Double ?? 1
+            words.rate = AVSpeechUtteranceDefaultSpeechRate * Float(max(0.8, min(1.3, rate)))
             spoken = words
             speaker.speak(words)
         case "stopReading": speaker.stopSpeaking(at: .immediate)

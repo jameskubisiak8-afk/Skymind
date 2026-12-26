@@ -36,8 +36,21 @@ function encodePlan(items) {
   return btoa(encodeURIComponent(JSON.stringify(items)).replace(/%([0-9A-F]{2})/g,(_,n)=>String.fromCharCode(parseInt(n,16))))
     .replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 }
-function decodePlan(code) {
+function decodePlan(code,check=validate) {
   if (!/^[a-zA-Z0-9_-]{1,6000}$/.test(code)) throw Error('Invalid plan link.')
   const bytes = atob(code.replaceAll('-','+').replaceAll('_','/'))
-  return validate(JSON.parse(decodeURIComponent(Array.from(bytes,c=>'%'+c.charCodeAt(0).toString(16).padStart(2,'0')).join(''))))
+  return check(JSON.parse(decodeURIComponent(Array.from(bytes,c=>'%'+c.charCodeAt(0).toString(16).padStart(2,'0')).join(''))))
+}
+
+// The review URL carries instructions and relative points only, never pixels.
+function checkGuide(steps) {
+  if(!Array.isArray(steps)||!steps.length||steps.length>8)throw Error('Provide 1 to 8 steps.')
+  const result=steps.map(({instruction,x,y})=>{
+    if(typeof instruction!=='string'||!instruction.trim()||instruction.length>220)throw Error('Use short instructions.')
+    if(x===undefined && y===undefined)return {instruction:instruction.trim()}
+    if(![x,y].every(v=>Number.isFinite(v)&&v>=0&&v<=100))throw Error('Use percentages from 0 to 100 for both coordinates.')
+    return {instruction:instruction.trim(),x,y}
+  })
+  if(encodePlan(result).length>6000)throw Error('Please shorten the guide.')
+  return result
 }

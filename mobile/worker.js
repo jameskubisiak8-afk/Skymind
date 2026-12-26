@@ -12,6 +12,17 @@ const tool = {
     }}
   }}
 }
+const guideTool = {
+  name:'guide_phone_screen',
+  description:'When the user asks where to tap, how to use a phone app, or for guidance on a screenshot, prepare a step-by-step SkyMind guide. Use optional x,y percentages from the top left of the entire user-supplied screenshot only for controls clearly visible in that image. Omit coordinates on later screens or when uncertain. No screenshots, account details, secrets or personal data in instructions. Return the complete clickable link. The user selects the same screenshot locally to show pointers. Never claim to operate another app.',
+  annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false},
+  inputSchema:{type:'object',additionalProperties:false,required:['steps'],properties:{
+    steps:{type:'array',minItems:1,maxItems:8,items:{type:'object',additionalProperties:false,required:['instruction'],properties:{
+      instruction:{type:'string',maxLength:220},
+      x:{type:'number',minimum:0,maximum:100},y:{type:'number',minimum:0,maximum:100}
+    }}}
+  }}
+}
 function rpc({id,method,params}) {
   const answer = result => Response.json({jsonrpc:'2.0',id,result})
   const capabilities = {tools:{}}
@@ -19,7 +30,13 @@ function rpc({id,method,params}) {
   if (method==='initialize') return answer({protocolVersion:'2025-06-18',capabilities,serverInfo:{name:'SkyMind',version:'1.0.0'}})
   if (method==='ping') return answer({})
   if (method?.startsWith('notifications/')) return new Response(null,{status:202})
-  if (method==='tools/list') return answer({tools:[tool]})
+  if (method==='tools/list') return answer({tools:[tool,guideTool]})
+  if (method==='tools/call' && params?.name===guideTool.name) {
+    try {
+      const code=encodePlan(checkGuide(params.arguments?.steps))
+      return answer({content:[{type:'text',text:'[Open your SkyMind guide]('+SITE_URL+'/#guide='+code+') — Select the same screenshot to see any pointers. The link contains the instructions.'}]})
+    }catch(e){return answer({isError:true,content:[{type:'text',text:e.message}]})}
+  }
   if (method==='tools/call' && params?.name===tool.name) {
     try {
       const plan = validate(params.arguments?.actions)

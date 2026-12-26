@@ -13,6 +13,20 @@ const names = {
 }
 const labels = {title:'Event name',start:'Starts · local time',end:'Ends · local time',message:'Message',destination:'Destination',phone:'Phone number',email:'To',subject:'Subject'}
 let actions = [], timer
+const historyStack=[]
+function revise(next) {
+  const checked=next.length?validate(next):[]
+  historyStack.push(actions)
+  if(historyStack.length>15)historyStack.shift()
+  actions=checked
+  render()
+}
+$('undo').onclick=()=>{
+  if(!historyStack.length)return
+  actions=historyStack.pop()
+  render()
+  notify('Last change undone')
+}
 function notify(text) {
   $('status').textContent=text
   $('status').hidden=false
@@ -55,7 +69,7 @@ function show(title,button,save) {
     e.preventDefault()
     try {await save();modal.close()} catch(err){$('error').textContent=err.message}
   }
-  modal.showModal()
+  if(!modal.open)modal.showModal()
 }
 function input(label,type,value='',required=true) {
   const element=el(el($('body'),'label',label),type==='textarea'?'textarea':'input','')
@@ -78,8 +92,7 @@ function edit(type,index=-1) {
     }
     const list=actions.slice()
     list[index<0?list.length:index]=next
-    actions=validate(list)
-    render()
+    revise(list)
   })
   for(const key of fields[type]){
     const kind=({phone:'tel',email:'email',message:'textarea',start:'datetime-local',end:'datetime-local'})[key]||'text'
@@ -117,7 +130,9 @@ function run(item) {
   }
 }
 function render(){
+  endTour()
   stopReading()
+  $('undo').disabled=!historyStack.length
   $('intro').hidden=actions.length>0
   $('review').hidden=!actions.length
   $('openApp').hidden=native || standalone || iPhone
@@ -128,7 +143,23 @@ function render(){
   for (const [index,a] of actions.entries()){
     const card=el($('cards'),'article','')
     const [name,button,color]=names[a.type]
-    const label=el(card,'div',name)
+    const top=el(card,'div','')
+    top.className='row'
+    const label=el(top,'div',name)
+    if(actions.length>1){
+      const moves=el(top,'div','')
+      moves.className='moves'
+      for(const [offset,caption] of [[-1,'Up'],[1,'Down']]){
+        const btn=el(moves,'button',caption,()=>{
+          const list=actions.slice()
+          list.splice(index+offset,0,list.splice(index,1)[0])
+          revise(list)
+          $('cards').children[index+offset].scrollIntoView({block:'nearest'})
+        })
+        btn.setAttribute('aria-label','Move step '+(index+1)+' '+caption.toLowerCase())
+        btn.disabled=!actions[index+offset]
+      }
+    }
     label.className='label'
     label.style.color=color
     icon(label,a.type)
@@ -141,20 +172,24 @@ function render(){
     el(buttons,'button',button,()=>run(a))
     el(buttons,'button','Edit',()=>edit(a.type,index))
     if(a.message)el(buttons,'button','Copy',()=>copy(a.message).catch(()=>notify('Select and copy the text manually.')))
-    el(buttons,'button','Remove',()=>{actions.splice(index,1);render()})
+    el(buttons,'button','Remove',()=>{revise(actions.filter((_,i)=>i!==index))})
   }
 }
 function receive(code) {
   const incoming=decodePlan(code)
   if (modal.open){cancelVoice();modal.close()}
-  const apply=()=>{actions=incoming;render();window.scrollTo(0,0)}
+  const apply=()=>{revise(incoming);window.scrollTo(0,0)}
   if(actions.length)show('Replace your plan?','Replace',apply)
   else apply()
 }
 window.skyReceive=code=>{try{receive(code)}catch{notify('Invalid SkyMind plan. Check the link and try again.')}}
-for(const type of Object.keys(names)) icon(el($('grid'),'button',names[type][0],()=>edit(type)),type)
+for(const type of Object.keys(names)){
+  const tile=el($('grid'),'button',names[type][0],()=>{endTour();edit(type)})
+  tile.id='tile-'+type
+  icon(tile,type)
+}
 $('close').onclick=()=>modal.close()
-$('clear').onclick=()=>show('Clear all actions?','Clear plan',()=>{actions=[];render()})
+$('clear').onclick=()=>show('Clear all actions?','Clear plan',()=>{revise([])})
 $('openApp').onclick=()=>{location.href='skymind://plan/'+encodePlan(actions)}
 $('install').hidden = native || !iPhone || standalone
 $('install').onclick=()=>{
@@ -168,36 +203,28 @@ $('install').onclick=()=>{
 }
 $('help').onclick=()=>{
   show('Using SkyMind','',null)
+  el($('body'),'p','Drag the six dots to move the assistant. Tap them to minimize or reopen. Use Alt + Space to type, Alt + D to speak and Escape to stop.')
+  el($('body'),'p','Try “Directions to downtown then text I am nearby”, “Lunch tomorrow at 1 pm for 30 minutes” or “Move step 2 to 1”.')
   el($('body'),'p','Ask ChatGPT to use SkyMind to prepare a plan. Open the review link on your phone. You can also paste the link here or create your own actions.')
   el($('body'),'p','Review each step before opening the corresponding app. Sending and saving happen there. Opening maps or a calendar shares those details with the selected service.')
   el($('body'),'p','Plans stay in memory until you close the app. Links contain task details. Keep them private.')
 }
 $('import').onclick=()=>{
-  show('Paste a plan','Review plan',()=>{
+  show('Paste a plan or guide','Review',()=>{
     const value=node.value.trim()
+    if(value.includes('#guide=')){openStudio(decodePlan(value.split('#guide=').pop(),checkGuide));return}
     const plan=value.startsWith('[')?validate(JSON.parse(value)):decodePlan(value.split('#plan=').pop())
-    actions=plan;render()
+    revise(plan)
   })
   const node=input('SkyMind link or JSON list','textarea')
 }
-function ask(byVoice){
-  show('Plan with ChatGPT','Copy prompt and open ChatGPT',async()=>{
-    const prompt='Use SkyMind to prepare these phone actions. Return the review link. My local time is '+new Date().toString()+'. '+node.value.trim()
-    if(native)send({type:'chat',message:prompt})
-    else {await copy(prompt);location.href='https://chatgpt.com/'}
-  })
-  const node=input('What would you like done?','textarea')
-  node.placeholder='Plan lunch tomorrow at noon for one hour and draft a text to Maya.'
-  const mic=addVoice(node)
-  if (byVoice && mic) mic.click()
-  if (byVoice && !mic) node.focus()
-  el($('body'),'p','Paste the copied prompt into ChatGPT with SkyMind enabled, then open the review link it returns.')
-}
-$('ask').onclick=()=>ask(false)
-$('voice').onclick=()=>ask(true)
 /*VOICE*/
 render()
-if(location.hash.startsWith('#plan=')){
+if(location.hash.startsWith('#guide=')){
+  const code=location.hash.slice(7)
+  history.replaceState(null,'',location.pathname)
+  try{openStudio(decodePlan(code,checkGuide))}catch{notify('Invalid guide. Ask ChatGPT for a new link.')}
+}else if(location.hash.startsWith('#plan=')){
   const code=location.hash.slice(6)
   history.replaceState(null,'',location.pathname)
   window.skyReceive(code)
