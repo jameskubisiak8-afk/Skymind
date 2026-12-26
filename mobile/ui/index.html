@@ -12,12 +12,13 @@
 <div class="art" aria-hidden="true"><div class="orb"></div><div class="ring"></div></div>
 <h1>What’s the plan?</h1>
 <p>Start with ChatGPT or choose an action below.</p>
-<button class="primary" id="ask">Plan with ChatGPT</button>
+<div class="composer"><button class="primary" id="ask">Plan with ChatGPT</button>
+<button id="voice" aria-label="Dictate a request" title="Dictate a request"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg></button></div>
 <button class="quiet" id="import">Paste a SkyMind plan</button>
 </section>
 <section id="review" hidden>
 <div class="row"><h1>Your plan</h1><button class="small" id="clear">Clear</button></div>
-<p id="summary"></p>
+<p id="summary"></p><button id="read" class="small" aria-pressed="false">Read aloud</button>
 <div id="cards"></div>
 <button id="openApp" class="primary">Open in SkyMind app</button>
 <p class="hint" id="notice">Keep your link private. It contains your task details. Only open it in your trusted SkyMind app.</p>

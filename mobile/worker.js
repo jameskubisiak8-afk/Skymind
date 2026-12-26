@@ -35,5 +35,5 @@ export default {async fetch(req) {
     catch{return Response.json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Invalid request'}})}
   }
   if(path!=='/' || !['GET','HEAD'].includes(req.method)) return new Response('Not found',{status:404})
-  return new Response(HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Permissions-Policy':'camera=(), microphone=(), geolocation=()'}})
+  return new Response(HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Permissions-Policy':'camera=(), microphone=(self), geolocation=()'}})
 }}

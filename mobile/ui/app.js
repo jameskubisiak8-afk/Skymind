@@ -42,6 +42,8 @@ function localTime(s){
   return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)
 }
 function show(title,button,save) {
+  stopReading()
+  cancelVoice()
   $('heading').textContent=title
   $('body').replaceChildren()
   $('error').textContent=''
@@ -82,6 +84,8 @@ function edit(type,index=-1) {
     const opt=optional[type]?.includes(key)
     controls[key]=input(labels[key]+(opt?' (optional)':''),kind,previous[key]&&kind==='datetime-local'?localTime(previous[key]):previous[key],!opt)
   }
+  const field=controls.message || controls.title || controls.destination
+  if(field)addVoice(field)
 }
 async function copy(text){
   if(native)send({type:'copy',message:text})
@@ -89,6 +93,7 @@ async function copy(text){
   notify('Copied to clipboard')
 }
 function run(item) {
+  stopReading()
   const a=checkAction(item)
   if(native) {
     send(a.start?{...a,from:Date.parse(a.start),to:Date.parse(a.end)}:a)
@@ -110,6 +115,7 @@ function run(item) {
   }
 }
 function render(){
+  stopReading()
   $('intro').hidden=actions.length>0
   $('review').hidden=!actions.length
   $('openApp').hidden=native
@@ -137,7 +143,7 @@ function render(){
 }
 function receive(code) {
   const incoming=decodePlan(code)
-  if (modal.open)modal.close()
+  if (modal.open){cancelVoice();modal.close()}
   const apply=()=>{actions=incoming;render();window.scrollTo(0,0)}
   if(actions.length)show('Replace your plan?','Replace',apply)
   else apply()
@@ -161,7 +167,7 @@ $('import').onclick=()=>{
   })
   const node=input('SkyMind link or JSON list','textarea')
 }
-$('ask').onclick=()=>{
+function ask(byVoice){
   show('Plan with ChatGPT','Copy prompt and open ChatGPT',async()=>{
     const prompt='Use SkyMind to prepare these phone actions. Return the review link. My local time is '+new Date().toString()+'. '+node.value.trim()
     if(native)send({type:'chat',message:prompt})
@@ -169,8 +175,14 @@ $('ask').onclick=()=>{
   })
   const node=input('What would you like done?','textarea')
   node.placeholder='Plan lunch tomorrow at noon for one hour and draft a text to Maya.'
+  const mic=addVoice(node)
+  if (byVoice && mic) mic.click()
+  if (byVoice && !mic) node.focus()
   el($('body'),'p','Paste the copied prompt into ChatGPT with SkyMind enabled, then open the review link it returns.')
 }
+$('ask').onclick=()=>ask(false)
+$('voice').onclick=()=>ask(true)
+/*VOICE*/
 render()
 if(location.hash.startsWith('#plan=')){
   const code=location.hash.slice(6)

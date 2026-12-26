@@ -1,4 +1,6 @@
 import UIKit
+import Speech
+import AVFoundation
 import WebKit
 import EventKitUI
 import MessageUI
@@ -21,15 +23,132 @@ final class SkyMind: UIResponder, UIApplicationDelegate {
     }
 }
 
-final class PhoneController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate,
+final class PhoneController: UIViewController, AVSpeechSynthesizerDelegate, WKScriptMessageHandler, WKNavigationDelegate,
     EKEventEditViewDelegate, MFMessageComposeViewControllerDelegate, MFMailComposeViewControllerDelegate {
     private let store = EKEventStore()
     private var web: WKWebView!
     private var pending: String?
     private var ready = false
 
+
+    // A fresh identifier isolates permission callbacks and speech results from later drafts.
+    private let engine = AVAudioEngine()
+    private var recognition: SFSpeechRecognitionTask?
+    private var recognizer: SFSpeechRecognizer?
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var listening: Int?
+    private var transcript = ""
+    private var tapped = false
+    private let speaker = AVSpeechSynthesizer()
+    private var spoken: AVSpeechUtterance?
+    private var reading: Int?
+
+    private func beginVoice(_ id: Int) {
+        cancelVoice()
+        listening = id
+        transcript = ""
+        SFSpeechRecognizer.requestAuthorization { [weak self] status in
+            DispatchQueue.main.async {
+                guard let self, self.listening == id else { return }
+                guard status == .authorized else {
+                    self.finishVoice("Allow speech recognition in Settings or type instead.")
+                    return
+                }
+                AVAudioApplication.requestRecordPermission { [weak self] granted in
+                    DispatchQueue.main.async {
+                        guard let self, self.listening == id else { return }
+                        guard granted else {
+                            self.finishVoice("Allow microphone access in Settings or type instead.")
+                            return
+                        }
+                        self.capture(id)
+                    }
+                }
+            }
+        }
+    }
+    private func capture(_ id: Int) {
+        guard let service = SFSpeechRecognizer(locale: Locale.current), service.isAvailable else {
+            finishVoice("Speech recognition is unavailable for this language. Try keyboard dictation.")
+            return
+        }
+        recognizer = service
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.record, mode: .measurement)
+            try session.setActive(true)
+            let input = engine.inputNode
+            let format = input.outputFormat(forBus: 0)
+            guard format.sampleRate > 0, format.channelCount > 0 else {
+                finishVoice("Microphone unavailable.")
+                return
+            }
+            let audio = SFSpeechAudioBufferRecognitionRequest()
+            request = audio
+            audio.shouldReportPartialResults = true
+            if service.supportsOnDeviceRecognition { audio.requiresOnDeviceRecognition = true }
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in audio.append(buffer) }
+            tapped = true
+            recognition = service.recognitionTask(with: audio) { [weak self] result, error in
+                DispatchQueue.main.async {
+                    guard let self, self.listening == id else { return }
+                    if let result { self.transcript = result.bestTranscription.formattedString }
+                    if result?.isFinal == true || error != nil {
+                        self.finishVoice(self.transcript.isEmpty ? "No speech detected. Try again." : "")
+                    } else {
+                        self.reportVoice(id, "", false)
+                    }
+                }
+            }
+            engine.prepare()
+            try engine.start()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
+                if self?.listening == id { self?.finishVoice("") }
+            }
+        } catch { finishVoice("Unable to start the microphone. Try again.") }
+    }
+    private func reportVoice(_ id: Int, _ error: String, _ final: Bool) {
+        web.callAsyncJavaScript("window.skyTranscript(id,text,error,done)", arguments: [
+            "id": id, "text": transcript, "error": error, "done": final
+        ], in: nil, in: .page, completionHandler: nil)
+    }
+    private func finishVoice(_ error: String) {
+        guard let id = listening else { return }
+        reportVoice(id, error, true)
+        cancelVoice()
+    }
+    private func cancelVoice() {
+        guard listening != nil else { return }
+        listening = nil
+        engine.stop()
+        if tapped { engine.inputNode.removeTap(onBus: 0); tapped = false }
+        request?.endAudio()
+        recognition?.cancel()
+        recognition = nil
+        request = nil
+        recognizer = nil
+        transcript = ""
+        let session = AVAudioSession.sharedInstance()
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        try? session.setCategory(.ambient)
+    }
+    @objc private func pauseSpeech() {
+        finishVoice("")
+        speaker.stopSpeaking(at: .immediate)
+    }
+    private func readDone(_ utterance: AVSpeechUtterance) {
+        guard spoken === utterance, let id = reading else { return }
+        spoken = nil
+        reading = nil
+        web.callAsyncJavaScript("window.skyReadEnd(id,false)", arguments: ["id":id], in: nil, in: .page, completionHandler: nil)
+    }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { readDone(utterance) }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { readDone(utterance) }
+
     override func viewDidLoad() {
         super.viewDidLoad()
+        speaker.delegate = self
+        NotificationCenter.default.addObserver(self, selector: #selector(pauseSpeech), name: UIApplication.didEnterBackgroundNotification, object: nil)
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.userContentController.add(self, name: "sky")
@@ -85,6 +204,18 @@ final class PhoneController: UIViewController, WKScriptMessageHandler, WKNavigat
         let text = item["message"] as? String ?? ""
         let phone = (item["phone"] as? String ?? "").filter { $0.isNumber || $0 == "+" }
         switch type {
+        case "listen":
+            if let id = item["id"] as? Int { beginVoice(id) }
+        case "stopVoice":
+            if let id = item["id"] as? Int, listening == id { finishVoice("") }
+        case "cancelVoice": cancelVoice()
+        case "read":
+            speaker.stopSpeaking(at: .immediate)
+            reading = item["id"] as? Int
+            let words = AVSpeechUtterance(string: text)
+            spoken = words
+            speaker.speak(words)
+        case "stopReading": speaker.stopSpeaking(at: .immediate)
         case "copy", "chat":
             UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
             if type == "chat" { open(URL(string: "https://chatgpt.com/")) }
