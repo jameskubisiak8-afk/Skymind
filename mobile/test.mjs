@@ -26,3 +26,50 @@ test('reject invalid, oversized or unsupported actions',async()=>{
     assert.equal((await call(plan)).isError,true)
   }
 })
+
+function voiceFixture(native) {
+  const calls=[]
+  const form={save:{},error:{},read:{setAttribute(){}}}
+  const ctx={
+    native, window:{}, navigator:{language:'en-US'}, setTimeout:()=>1,clearTimeout,
+    modal:{addEventListener(){}}, document:{addEventListener(){},querySelectorAll:()=>[]},
+    send:action=>calls.push(action), $:id=>form[id], notify:()=>{}
+  }
+  ctx.window.SpeechRecognition=class {
+    start(){ctx.rec=this}
+    abort(){this.onend()}
+  }
+  const js=readFileSync(new URL('./ui/voice.js',import.meta.url),'utf8')
+  vm.runInNewContext(js,ctx)
+  return {ctx,calls,form,button:{setAttribute(){}},field:{value:'Draft'}}
+}
+
+test('native voice never submits a draft, and stale results cannot edit another field',()=>{
+  const {ctx,calls,form,button,field}=voiceFixture(true)
+  ctx.dictate(button,field)
+  assert.equal(form.save.disabled,true)
+  ctx.window.skyTranscript(1,'first','',false)
+  assert.equal(field.value,'Draft first')
+  ctx.cancelVoice()
+  ctx.dictate(button,field)
+  ctx.window.skyTranscript(1,'stale','',true)
+  assert.equal(field.value,'Draft first')
+  ctx.window.skyTranscript(2,'second','',true)
+  assert.equal(field.value,'Draft first second')
+  assert.equal(form.save.disabled,false)
+  assert.deepEqual(calls.map(c=>c.type),['listen','cancelVoice','listen'])
+  form.read.onclick()
+  form.read.onclick()
+  assert.deepEqual(calls.slice(-2).map(c=>c.type),['read','stopReading'])
+})
+
+test('denied microphone keeps existing text and manual typing available',()=>{
+  const {ctx,form,button,field}=voiceFixture(false)
+  ctx.dictate(button,field)
+  ctx.rec.onerror({error:'not-allowed'})
+  ctx.rec.onend()
+  assert.match(form.error.textContent,/denied/)
+  assert.equal(form.save.disabled,false)
+  assert.equal(field.readOnly,false)
+  assert.equal(field.value,'Draft')
+})

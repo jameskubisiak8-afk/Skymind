@@ -25,6 +25,13 @@ In a chat with SkyMind enabled, try this request.
 
 A compatible app and service are required for each action. SkyMind cannot silently send messages, press buttons in arbitrary apps or confirm that you completed an action.
 
+## Voice
+
+- Tap the microphone beside **Plan with ChatGPT**, or tap **Dictate** while editing a message, destination or event title. Allow microphone and speech recognition if prompted. Review or edit the transcript. To request a plan, use **Copy prompt and open ChatGPT**, paste it into the chat and send it.
+- On a plan, tap **Read aloud** to hear its contents, including personal details. Tap **Stop reading** to interrupt.
+- Dictation uses the Android speech activity, Apple Speech or a supported browser speech service. Recognition may require network access and the device provider may process audio. SkyMind does not store recordings. On unsupported browsers, use the microphone on the keyboard.
+- Voice controls do not place calls, send messages or create events without a tap. There is no background wake word.
+
 ## Privacy
 
 The hosted tool validates a plan and returns an HTTPS link. Task data is encoded in the fragment after the # character. **Anyone with the full link can decode the details.** Encoding provides no confidentiality or expiry. Keep links out of public chats, and leave passwords, payment details and verification codes out of tasks. The page removes the fragment from the address bar after loading. A chat, clipboard or browser can retain a copy. The hosted code has no task database.

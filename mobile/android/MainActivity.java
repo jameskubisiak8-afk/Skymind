@@ -1,6 +1,9 @@
 package app.skymind.phone;
 
 import android.app.Activity;
+import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.content.*;
 import android.net.Uri;
 import android.os.*;
@@ -14,6 +17,93 @@ public final class MainActivity extends Activity {
     private WebView view;
     private boolean ready;
     private String pending;
+
+    private static final int VOICE = 725;
+    private int listening;
+    private int reading;
+    private TextToSpeech speaker;
+    private boolean speakerReady;
+    private String pendingSpeech;
+
+    private void transcript(int id, String text, String error) {
+        if (listening != id) return;
+        listening = 0;
+        view.evaluateJavascript("window.skyTranscript("+id+","+JSONObject.quote(text)+","+JSONObject.quote(error)+",true)",null);
+    }
+    private void listen(int id) {
+        listening = id;
+        Intent recognizer = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your SkyMind request")
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        try { startActivityForResult(recognizer, VOICE); }
+        catch (ActivityNotFoundException | SecurityException e) {
+            transcript(id,"","No speech service available. Try keyboard dictation.");
+        }
+    }
+    @Override protected void onActivityResult(int code,int status,Intent data) {
+        super.onActivityResult(code,status,data);
+        if (code != VOICE || listening == 0) return;
+        java.util.ArrayList<String> results = data == null ? null :
+            data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+        if (status == RESULT_OK && results!=null && !results.isEmpty()) {
+            transcript(listening,results.get(0),"");
+        } else transcript(listening,"",status==RESULT_CANCELED?"":"No speech detected. Try again.");
+    }
+    private void readDone(int id,boolean failed) {
+        if (reading!=id || isDestroyed()) return;
+        reading=0;
+        pendingSpeech=null;
+        view.evaluateJavascript("window.skyReadEnd("+id+","+failed+")",null);
+    }
+    private void speak(int id,String text) {
+        reading=id;
+        pendingSpeech=text;
+        if (speakerReady) { play(); return; }
+        if (speaker!=null) return;
+        speaker = new TextToSpeech(this,status -> runOnUiThread(()->{
+            if (isDestroyed() || speaker==null) return;
+            if (status!=TextToSpeech.SUCCESS) {
+                speaker.shutdown();
+                speaker=null;
+                readDone(reading,true);
+                return;
+            }
+            speakerReady=true;
+            speaker.setOnUtteranceProgressListener(new UtteranceProgressListener(){
+                @Override public void onStart(String key) {}
+                @Override public void onDone(String key) {
+                    if (key.endsWith(":last")) runOnUiThread(()->readDone(Integer.parseInt(key.split(":")[0]),false));
+                }
+                @Override public void onError(String key) {
+                    runOnUiThread(()->readDone(Integer.parseInt(key.split(":")[0]),true));
+                }
+            });
+            if (reading!=0) play();
+        }));
+    }
+    private void play() {
+        int limit=TextToSpeech.getMaxSpeechInputLength()-1;
+        for (int start=0;start<pendingSpeech.length();) {
+            int end=Math.min(start+limit,pendingSpeech.length());
+            if (Character.isHighSurrogate(pendingSpeech.charAt(end-1))) end--;
+            String key=reading+":"+(end==pendingSpeech.length()?"last":Integer.toString(start));
+            if (speaker.speak(pendingSpeech.substring(start,end),start==0?TextToSpeech.QUEUE_FLUSH:TextToSpeech.QUEUE_ADD,null,key)==TextToSpeech.ERROR) {
+                readDone(reading,true);
+                return;
+            }
+            start=end;
+        }
+    }
+    private void stopReading() {
+        if(reading!=0)readDone(reading,false);
+        if(speaker!=null)speaker.stop();
+    }
+    @Override protected void onStop(){
+        stopReading();
+        super.onStop();
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -84,6 +174,16 @@ public final class MainActivity extends Activity {
         String phone=item.optString("phone").replaceAll("[ ()-]","");
         Intent intent;
         switch(type) {
+            case "listen": listen(item.getInt("id")); return;
+            case "cancelVoice":
+            case "stopVoice":
+                if (listening!=0 && listening==item.getInt("id")) {
+                    transcript(listening,"","");
+                    finishActivity(VOICE);
+                }
+                return;
+            case "read": speak(item.getInt("id"),text); return;
+            case "stopReading": stopReading(); return;
             case "sms":
             case "call":
                 boolean call=type.equals("call");
@@ -122,6 +222,7 @@ public final class MainActivity extends Activity {
         startActivity(intent);
     }
     @Override public void onDestroy() {
+        if(speaker!=null)speaker.shutdown();
         view.removeJavascriptInterface("SkyMindAndroid");
         view.destroy();
         super.onDestroy();
