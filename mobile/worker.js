@@ -28,12 +28,27 @@ function rpc({id,method,params}) {
   }
   return Response.json({jsonrpc:'2.0',id,error:{code:-32601,message:'Method not found'}})
 }
+// Always launch into an empty plan. Private task details never belong in the saved URL.
+const manifest = {
+  name:'SkyMind',short_name:'SkyMind',id:'/',start_url:'/',scope:'/',
+  display:'standalone',background_color:'#0b0c16',theme_color:'#0b0c16',
+  icons:[192,512].map(size=>({src:'/icon-'+size+'.png',sizes:size+'x'+size,type:'image/png'}))
+}
 export default {async fetch(req) {
   const path = new URL(req.url).pathname
   if(path==='/mcp' && req.method==='POST') {
     try {return rpc(await req.json())}
     catch{return Response.json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Invalid request'}})}
   }
-  if(path!=='/' || !['GET','HEAD'].includes(req.method)) return new Response('Not found',{status:404})
-  return new Response(HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Permissions-Policy':'camera=(), microphone=(self), geolocation=()'}})
+  if (!['GET','HEAD'].includes(req.method)) return new Response('Method not allowed',{status:405})
+  if (path==='/manifest.webmanifest' || Object.hasOwn(ICONS,path)) {
+    const isManifest = path==='/manifest.webmanifest'
+    const body = isManifest ? JSON.stringify(manifest) : Uint8Array.from(atob(ICONS[path]),c=>c.charCodeAt(0))
+    return new Response(req.method==='HEAD'?null:body,{headers:{
+      'Content-Type':isManifest?'application/manifest+json':'image/png',
+      'Cache-Control':'private, max-age=3600','X-Content-Type-Options':'nosniff'
+    }})
+  }
+  if(path!=='/') return new Response('Not found',{status:404})
+  return new Response(req.method==='HEAD'?null:HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Permissions-Policy':'camera=(), microphone=(self), geolocation=()'}})
 }}

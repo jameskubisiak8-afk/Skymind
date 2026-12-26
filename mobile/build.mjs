@@ -7,4 +7,13 @@ const core = read('ui/plan.js')
 const html = read('ui/index.html').replace('/*CSS*/',()=>read('ui/style.css')).replace('/*JS*/',()=>core+'\n'+read('ui/app.js').replace('/*VOICE*/',()=>read('ui/voice.js')))
 mkdirSync('out',{recursive:true})
 writeFileSync('out/index.html',html)
-writeFileSync('out/worker.mjs','const HTML='+JSON.stringify(html)+';\nconst SITE_URL='+JSON.stringify(new URL(url).origin)+';\n'+core+read('worker.js'))
+// Only the hosted version requests icons and a manifest. The native bundle stays local.
+const hosted = html.replace('</head>',()=>read('ui/install.html')+'</head>')
+  .replace("default-src 'none';", "default-src 'none'; manifest-src 'self'; img-src 'self';")
+const icons = Object.fromEntries([180,192,512].map(size=>[
+  size===180?'/apple-touch-icon.png':'/icon-'+size+'.png',
+  readFileSync('ui/icons/'+size+'.png').toString('base64')
+]))
+const constants = {HTML:hosted,SITE_URL:new URL(url).origin,ICONS:icons}
+const header = Object.entries(constants).map(([k,v])=>'const '+k+'='+JSON.stringify(v)+';\n').join('')
+writeFileSync('out/worker.mjs',header+core+read('worker.js'))

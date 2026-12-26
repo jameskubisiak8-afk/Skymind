@@ -50,3 +50,6 @@ dialog p{margin-top:12px}
 button[aria-pressed=true]{color:#ffcbda;background:#53263e}
 .voiceNote{font-size:.88rem}
 button:disabled{opacity:.48}
+#install{margin:16px 0 0;width:100%;background:#24243d;color:#d4caff;font-weight:550}
+#body li{margin:12px 0;line-height:1.5}
+#body ol{padding-left:22px}

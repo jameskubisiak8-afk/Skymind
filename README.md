@@ -2,6 +2,15 @@
 
 Plan a set of phone actions in ChatGPT, review them on the phone and choose which ones to open. The companion apps run the review screen locally and pass each approved step to an operating system interface. You can also build plans manually without an AI account.
 
+## Install on an iPhone without a computer
+
+1. Open your private SkyMind home page in Safari and sign in with the account that owns the Site.
+2. Tap **Share** and choose **Add to Home Screen**. If needed, use **More** to find Share and **Edit Actions** to find the Home Screen option.
+3. If **Open as Web App** appears, leave it enabled. Tap **Add**.
+4. Launch SkyMind from the Home Screen. The web app requires a connection. If prompted, sign in again. To import a ChatGPT plan, copy its review link and choose **Paste a SkyMind plan**.
+
+This installs the web version. It uses Safari's supported speech features and app links. Use keyboard dictation if microphone recognition is unavailable. The web app has no background access or native iPhone entitlements.
+
 ## Using the private ChatGPT plugin
 
 In a chat with SkyMind enabled, try this request.
@@ -10,7 +19,7 @@ In a chat with SkyMind enabled, try this request.
 
 1. Open the review link on your phone, signed into the same account that owns the SkyMind Site. You can also copy the entire link and choose **Paste a SkyMind plan** in the app.
 2. Review recipients, wording, times and destinations. Use **Edit** to make changes or **Remove** to skip a step.
-3. Use the web buttons directly or tap **Open in SkyMind app** with the companion installed. The phone opens one action at a time. Return to SkyMind for the next step.
+3. Use the web buttons directly. On supported devices with the native companion already installed, **Open in installed native app** transfers the plan. The phone opens one action at a time. Return to SkyMind for the next step.
 
 **Plan with ChatGPT** copies a prompt and opens ChatGPT. Paste and submit it in a conversation with the SkyMind plugin enabled. This repository does not include anyone's account credentials or grant access to a private installation.
 
@@ -42,7 +51,7 @@ Custom URL schemes can be registered by other apps. If unsure about the handler 
 
 Use Node.js 24. The companion UI build has no npm dependencies.
 
-- **iPhone, iOS 17 or newer.** Run `node mobile/build.mjs` from the repository root. Open `mobile/ios/SkyMind.xcodeproj` in Xcode on macOS. Select the SkyMind target, set your signing team and a unique bundle identifier, then run on a paired phone. The simulator workflow builds an unsigned simulator target only. A device build needs Apple signing.
+- **iPhone, iOS 17 or newer.** Run `node mobile/build.mjs` from the repository root. Open `mobile/ios/SkyMind.xcodeproj` in Xcode on macOS. Select the SkyMind target, set your signing team and a unique bundle identifier, then run on a paired phone. The SkyMind phone checks workflow compiles an unsigned arm64 iPhone build on a standard Intel macOS runner. The ZIP is for validation only. Installation of a native build requires signing and provisioning, for example through Xcode or TestFlight.
 - **Android 8 or newer with a current Android System WebView.** Install JDK 17 or 21, the Android 35 platform, build tools 35.0.0 and zip. Set ANDROID_HOME and run `bash mobile/android/build.sh` in a Bash environment. The development APK is written to `mobile/out/SkyMind.apk`. Keep the generated local test key private. Use a separate protected release key for distribution.
 - **Tests.** Run `npm ci` and `npm test` to exercise both the hosted MCP handler and the original local demo. The mobile tests cover all six action types, Unicode, time validation and unsupported requests.
 - **Hosted worker.** Set SITE_URL to the HTTPS origin of your private Site and run `node mobile/build.mjs`. Use `mobile/out/worker.mjs` as the Worker entry point with the mcp capability enabled. The hosting layer must enforce sign-in and access for the page and /mcp. The handler assumes this check has already happened. Do not expose this worker on an unauthenticated host.

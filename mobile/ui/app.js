@@ -1,6 +1,8 @@
 const $ = id=>document.getElementById(id)
 const modal = document.querySelector('dialog')
 const native = !!(window.SkyMindAndroid || window.webkit?.messageHandlers?.sky)
+const standalone = navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches
+const iPhone = /iPhone|iPod|iPad/.test(navigator.userAgent)
 const names = {
   sms:['Text','Open messages','#a1dfcf','M21 11a9 9 0 0 1-9 9H3l1.8-4A9 9 0 1 1 21 11ZM8 10h8M8 14h5'],
   maps:['Directions','Open maps','#9ccaff','M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
@@ -118,8 +120,9 @@ function render(){
   stopReading()
   $('intro').hidden=actions.length>0
   $('review').hidden=!actions.length
-  $('openApp').hidden=native
+  $('openApp').hidden=native || standalone || iPhone
   $('notice').hidden=native
+  if (standalone || iPhone) $('notice').textContent='Keep your link private. It contains your task details.'
   $('summary').textContent='Review each step. You decide what to send or save.'
   $('cards').replaceChildren()
   for (const [index,a] of actions.entries()){
@@ -153,6 +156,16 @@ for(const type of Object.keys(names)) icon(el($('grid'),'button',names[type][0],
 $('close').onclick=()=>modal.close()
 $('clear').onclick=()=>show('Clear all actions?','Clear plan',()=>{actions=[];render()})
 $('openApp').onclick=()=>{location.href='skymind://plan/'+encodePlan(actions)}
+$('install').hidden = native || !iPhone || standalone
+$('install').onclick=()=>{
+  show('Add to Home Screen','',null)
+  const steps=el($('body'),'ol','')
+  el(steps,'li','Open this page in Safari and sign in if prompted.')
+  el(steps,'li','Tap Share. If you see a menu button first, tap it and choose Share.')
+  el(steps,'li','Choose Add to Home Screen. If it’s missing, check Edit Actions.')
+  el(steps,'li','Keep Open as Web App on if shown, then tap Add.')
+  el($('body'),'p','Open the SkyMind icon to start a new plan. To bring in a plan from ChatGPT, copy its review link and choose Paste a SkyMind plan.')
+}
 $('help').onclick=()=>{
   show('Using SkyMind','',null)
   el($('body'),'p','Ask ChatGPT to use SkyMind to prepare a plan. Open the review link on your phone. You can also paste the link here or create your own actions.')

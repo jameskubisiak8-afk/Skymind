@@ -73,3 +73,25 @@ test('denied microphone keeps existing text and manual typing available',()=>{
   assert.equal(field.readOnly,false)
   assert.equal(field.value,'Draft')
 })
+
+test('iPhone Home Screen uses an authenticated manifest, a clean start URL and matching PNG icons',async()=>{
+  const fetchPage = path=>worker.fetch(new Request('https://example.org'+path))
+  const page=await (await fetchPage('/')).text()
+  assert.match(page,/apple-mobile-web-app-capable" content="yes"/)
+  assert.match(page,/rel="manifest" href="\/manifest.webmanifest" crossorigin="use-credentials"/)
+  assert.match(page,/manifest-src 'self'/)
+  const response=await fetchPage('/manifest.webmanifest')
+  assert.equal(response.headers.get('Content-Type'),'application/manifest+json')
+  const manifest=await response.json()
+  assert.equal(manifest.name,'SkyMind')
+  assert.equal(manifest.display,'standalone')
+  assert.equal(manifest.start_url,'/')
+  for(const icon of [...manifest.icons,{src:'/apple-touch-icon.png',sizes:'180x180'}]){
+    const image=await fetchPage(icon.src)
+    assert.equal(image.headers.get('Content-Type'),'image/png')
+    const data=Buffer.from(await image.arrayBuffer())
+    assert.equal(data.subarray(1,4).toString(),'PNG')
+    assert.equal(data.readUInt32BE(16)+'x'+data.readUInt32BE(20),icon.sizes)
+  }
+  assert.doesNotMatch(readFileSync(new URL('./out/index.html',import.meta.url),'utf8'),/rel="manifest"/)
+})
