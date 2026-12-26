@@ -1,0 +1,22 @@
+name: SkyMind iOS simulator
+on:
+  workflow_dispatch:
+  push:
+    branches: [skymind-ios-build]
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node mobile/build.mjs
+      - run: xcodebuild -project mobile/ios/SkyMind.xcodeproj -target SkyMind -configuration Debug -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO SYMROOT="$RUNNER_TEMP/skymind" build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyMind-simulator
+          path: ${{ runner.temp }}/skymind/Debug-iphonesimulator/SkyMind.app
+          if-no-files-found: error
