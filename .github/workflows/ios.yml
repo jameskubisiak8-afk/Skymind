@@ -1,22 +1,59 @@
-name: SkyMind iOS simulator
+name: SkyMind phone checks
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: GitHub macOS image
+        type: choice
+        default: macos-26-intel
+        options:
+          - macos-26-intel
+          - macos-26
+          - macos-15
   push:
     branches: [skymind-ios-build]
+
 permissions:
   contents: read
+concurrency:
+  group: skymind-ios-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  simulator:
-    runs-on: macos-latest
-    timeout-minutes: 12
+  web:
+    name: Phone interface and plan tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test mobile/test.mjs
+  iphone:
+    name: Compile for iPhone (unsigned)
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: node mobile/build.mjs
-      - run: xcodebuild -project mobile/ios/SkyMind.xcodeproj -target SkyMind -configuration Debug -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO SYMROOT="$RUNNER_TEMP/skymind" build
+      - name: Build and verify the device target
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project mobile/ios/SkyMind.xcodeproj -target SkyMind \
+            -configuration Release -sdk iphoneos ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            SYMROOT="$RUNNER_TEMP/skymind" build
+          app="$RUNNER_TEMP/skymind/Release-iphoneos/SkyMind.app"
+          test -s "$app/index.html"
+          xcrun lipo -verify_arch arm64 "$app/SkyMind"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/SkyMind-unsigned.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: SkyMind-simulator
-          path: ${{ runner.temp }}/skymind/Debug-iphonesimulator/SkyMind.app
+          name: SkyMind-iPhone-unsigned-requires-Apple-signing
+          path: ${{ runner.temp }}/SkyMind-unsigned.zip
           if-no-files-found: error
