@@ -11,6 +11,27 @@ Plan a set of phone actions in ChatGPT, review them on the phone and choose whic
 
 This installs the web version. It uses Safari's supported speech features and app links. Use keyboard dictation if microphone recognition is unavailable. The web app has no background access or native iPhone entitlements.
 
+## Move and guide the assistant
+
+- Drag the dotted handle to move the bar inside SkyMind. Tap the handle to minimize or restore it. With a keyboard, use Alt + Space to type, Alt + D to dictate, Escape to stop, and the arrow keys on the handle to reposition it.
+- Choose **Show me** for a tour or ask “Where do I add an event?” to highlight a control. **Guide me** highlights each planned action in order. **Stop** ends guidance. Leaving SkyMind means the receiving app controls the next step.
+- Use **Settings** to change reading and guidance speed, reset the bar position or add instructions to copied prompts. Remembering preferences is optional and uses local storage when available. It does not change ChatGPT model speed.
+- The assistant can highlight SkyMind controls and annotate images you select. Mobile apps and Home Screen web apps cannot use OpenAI Skydive's system-wide desktop cursor to control every other app.
+
+## Quick requests
+
+SkyMind previews supported English requests locally while typing or receiving a transcript. Try “Directions to the station then text I am on my way”, “Schedule lunch tomorrow at 1 pm for 30 minutes” or “Call 5551234”. Local events without a duration default to one hour. Review phone numbers, message recipients and appointment times. The parser cannot look up contacts by name.
+
+Continue with “Move it 30 minutes later”, “Change the message to See you soon” or “Move step 2 to 1”. Use **Up**, **Down** and **Undo** for changes. Up to 15 earlier plans are held in memory. Importing a link or clearing the plan can also be undone. Close the app to discard session data.
+
+For more complex requests, select the ChatGPT option and review what you paste. When editing an existing plan this option copies the current task details too.
+
+## Screenshot guides
+
+For local markup, tap **Screenshot**, select a PNG, JPEG or WebP under 16 MB, and use **Point**, **Draw**, **Note**, **Undo** and **Clear**. Closing the view releases the image. The markup view never sends an image to the server.
+
+To have ChatGPT prepare a guide, remove sensitive information from the image first, then attach it directly in ChatGPT. Ask “Use SkyMind to show me where to tap to change this setting.” The hosted `guide_phone_screen` tool accepts up to eight instructions with optional x and y percentages measured from the upper left. Paste or open the guide link in SkyMind and choose the same screenshot to see the pointers. The link carries the instructions and positions. A new screen needs a new screenshot for accurate pointing.
+
 ## Using the private ChatGPT plugin
 
 In a chat with SkyMind enabled, try this request.
@@ -21,7 +42,7 @@ In a chat with SkyMind enabled, try this request.
 2. Review recipients, wording, times and destinations. Use **Edit** to make changes or **Remove** to skip a step.
 3. Use the web buttons directly. On supported devices with the native companion already installed, **Open in installed native app** transfers the plan. The phone opens one action at a time. Return to SkyMind for the next step.
 
-**Plan with ChatGPT** copies a prompt and opens ChatGPT. Paste and submit it in a conversation with the SkyMind plugin enabled. This repository does not include anyone's account credentials or grant access to a private installation.
+**Ask SkyMind** can prepare a preview locally or copy a prompt and open ChatGPT. Paste and submit it in a conversation with the SkyMind plugin enabled. This repository does not include anyone's account credentials or grant access to a private installation.
 
 | Action | Android | iPhone | Mobile web |
 | --- | --- | --- | --- |
@@ -36,14 +57,14 @@ A compatible app and service are required for each action. SkyMind cannot silent
 
 ## Voice
 
-- Tap the microphone beside **Plan with ChatGPT**, or tap **Dictate** while editing a message, destination or event title. Allow microphone and speech recognition if prompted. Review or edit the transcript. To request a plan, use **Copy prompt and open ChatGPT**, paste it into the chat and send it.
+- Tap the microphone beside **Ask SkyMind**, or tap **Dictate** while editing a message, destination or event title. Allow microphone and speech recognition if prompted. Review or edit the transcript. To request a plan, use **Copy prompt and open ChatGPT**, paste it into the chat and send it.
 - On a plan, tap **Read aloud** to hear its contents, including personal details. Tap **Stop reading** to interrupt.
 - Dictation uses the Android speech activity, Apple Speech or a supported browser speech service. Recognition may require network access and the device provider may process audio. SkyMind does not store recordings. On unsupported browsers, use the microphone on the keyboard.
 - Voice controls do not place calls, send messages or create events without a tap. There is no background wake word.
 
 ## Privacy
 
-The hosted tool validates a plan and returns an HTTPS link. Task data is encoded in the fragment after the # character. **Anyone with the full link can decode the details.** Encoding provides no confidentiality or expiry. Keep links out of public chats, and leave passwords, payment details and verification codes out of tasks. The page removes the fragment from the address bar after loading. A chat, clipboard or browser can retain a copy. The hosted code has no task database.
+The hosted tool validates a plan and returns an HTTPS link. Task or guide data is encoded in the fragment after the # character. **Anyone with the full link can decode the details.** Encoding provides no confidentiality or expiry. Keep links out of public chats, and leave passwords, payment details and verification codes out of tasks. The page removes the fragment from the address bar after loading. A chat, clipboard or browser can retain a copy. The hosted code has no task database.
 
 Custom URL schemes can be registered by other apps. If unsure about the handler for skymind://, open your trusted app directly and paste the HTTPS link. All incoming plans require review before any action. Native code accepts only supported operations from the bundled interface. Opening maps, calendars and other apps shares the selected details with them.
 
