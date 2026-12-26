@@ -1,2 +1,8 @@
 node_modules/
 .env*
+
+mobile/out/
+*.keystore
+*.apk
+xcuserdata/
+.DS_Store

@@ -1,0 +1,28 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ objectVersion = 56;
+ classes = {};
+ objects = {
+ A00000000000000000000001 = {isa = PBXProject; buildConfigurationList = A00000000000000000000002; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = (en, Base); mainGroup = A00000000000000000000003; productRefGroup = A00000000000000000000004; targets = (A00000000000000000000005,);};
+ A00000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000006,A00000000000000000000007,); defaultConfigurationName = Release;};
+ A00000000000000000000003 = {isa = PBXGroup; children = (A00000000000000000000012,A00000000000000000000008,A00000000000000000000009,A00000000000000000000004,); sourceTree = "<group>";};
+ A00000000000000000000004 = {isa = PBXGroup; children = (A0000000000000000000000A,); name = Products; sourceTree = "<group>";};
+ A00000000000000000000005 = {isa = PBXNativeTarget; buildConfigurationList = A0000000000000000000000B; buildPhases = (A0000000000000000000000C,A0000000000000000000000D,); buildRules = (); dependencies = (); name = SkyMind; productName = SkyMind; productReference = A0000000000000000000000A; productType = "com.apple.product-type.application";};
+ A00000000000000000000006 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone";};};
+ A00000000000000000000007 = {isa = XCBuildConfiguration; name = Release; buildSettings = {SDKROOT = iphoneos; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 17.0;};};
+ A00000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkyMind.swift; sourceTree = "<group>";};
+ A00000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = text.html; path = ../out/index.html; sourceTree = "<group>";};
+ A0000000000000000000000A = {isa = PBXFileReference; explicitFileType = wrapper.application; path = SkyMind.app; sourceTree = BUILT_PRODUCTS_DIR;};
+ A0000000000000000000000B = {isa = XCConfigurationList; buildConfigurations = (A0000000000000000000000E,A0000000000000000000000F,); defaultConfigurationName = Release;};
+ A0000000000000000000000C = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000010,); runOnlyForDeploymentPostprocessing = 0;};
+ A0000000000000000000000D = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000013,A00000000000000000000011,); runOnlyForDeploymentPostprocessing = 0;};
+ A0000000000000000000000E = {isa = XCBuildConfiguration; name = Debug; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; INFOPLIST_FILE = Info.plist; PRODUCT_BUNDLE_IDENTIFIER = app.skymind.phone; PRODUCT_NAME = SkyMind; TARGETED_DEVICE_FAMILY = 1;};};
+ A0000000000000000000000F = {isa = XCBuildConfiguration; name = Release; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; INFOPLIST_FILE = Info.plist; PRODUCT_BUNDLE_IDENTIFIER = app.skymind.phone; PRODUCT_NAME = SkyMind; TARGETED_DEVICE_FAMILY = 1;};};
+ A00000000000000000000010 = {isa = PBXBuildFile; fileRef = A00000000000000000000008;};
+ A00000000000000000000011 = {isa = PBXBuildFile; fileRef = A00000000000000000000009;};
+ A00000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>";};
+ A00000000000000000000013 = {isa = PBXBuildFile; fileRef = A00000000000000000000012;};
+ };
+ rootObject = A00000000000000000000001;
+}
