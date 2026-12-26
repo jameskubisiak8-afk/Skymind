@@ -1,36 +1,49 @@
 # SkyMind
 
-Ask ChatGPT for a set of phone tasks in one sentence. Review the proposed actions on your phone and choose which to finish.
+Plan a set of phone actions in ChatGPT, review them on the phone and choose which ones to open. The companion apps run the review screen locally and pass each approved step to an operating system interface. You can also build plans manually without an AI account.
 
-> SkyMind, plan lunch with Maya at the Ferry Building in San Francisco on May 4, 2030 from noon to 1 pm Pacific. Give me directions and draft a message saying I'll meet her by the clock tower.
+## Using the private ChatGPT plugin
 
-## What works locally
+In a chat with SkyMind enabled, try this request.
 
-The Model Context Protocol (MCP) tool `prepare_phone_actions` takes a destination, an event, a message, or any combination. It returns one link to a mobile web page. The page can open Apple Maps or Google Maps, prepare an event in Google Calendar, and share or copy a message where the browser supports it. You pick the recipient and send the message. You save the event. The server cannot see whether you completed either action.
+> Use SkyMind to get directions to the Ferry Building in San Francisco and draft a text saying “I'll meet you by the clock tower.”
 
-Run with Node.js 24 and npm.
+1. Open the review link on your phone, signed into the same account that owns the SkyMind Site. You can also copy the entire link and choose **Paste a SkyMind plan** in the app.
+2. Review recipients, wording, times and destinations. Use **Edit** to make changes or **Remove** to skip a step.
+3. Use the web buttons directly or tap **Open in SkyMind app** with the companion installed. The phone opens one action at a time. Return to SkyMind for the next step.
 
-```sh
-npm ci
-npm test
-npm start
-```
+**Plan with ChatGPT** copies a prompt and opens ChatGPT. Paste and submit it in a conversation with the SkyMind plugin enabled. This repository does not include anyone's account credentials or grant access to a private installation.
 
-Open http://127.0.0.1:3000/ for a sample plan. The sample uses real external links. A local Streamable HTTP MCP client can use http://127.0.0.1:3000/mcp. The automated test exercises tool discovery, valid and invalid plans, link generation, date conversion and HTML escaping.
+| Action | Android | iPhone | Mobile web |
+| --- | --- | --- | --- |
+| Text | SMS composer | Messages composer | SMS link, with a copy fallback |
+| Directions | Google Maps link | Apple Maps link | Maps link |
+| Event | Calendar insert screen | EventKit editor | Google Calendar draft |
+| Call | Dialer | Phone confirmation | Phone link |
+| Email | Email composer | Mail composer or mail link | Mail link |
+| Share | Share sheet | Share sheet | Web Share or copy |
 
-## Connecting ChatGPT
+A compatible app and service are required for each action. SkyMind cannot silently send messages, press buttons in arbitrary apps or confirm that you completed an action.
 
-This repo is a local prototype. No ChatGPT account is connected. ChatGPT would parse the request and call the tool, so this server needs no model key. A live test requires an account that supports custom apps and a reachable HTTPS endpoint. See the [Apps SDK connection guide](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt/).
+## Privacy
 
-For a controlled test with synthetic data, put a temporary HTTPS reverse proxy in front of the loopback server, set PUBLIC_URL to its HTTPS origin, restart and connect the /mcp endpoint. Open the resulting review link on the phone. Confirm local times, calendar details, map destination and share-sheet behavior on both platforms. In-app browsers may require opening in Safari or Chrome.
+The hosted tool validates a plan and returns an HTTPS link. Task data is encoded in the fragment after the # character. **Anyone with the full link can decode the details.** Encoding provides no confidentiality or expiry. Keep links out of public chats, and leave passwords, payment details and verification codes out of tasks. The page removes the fragment from the address bar after loading. A chat, clipboard or browser can retain a copy. The hosted code has no task database.
 
-The development server has no accounts or authentication. Anyone with a review link can read its plan for ten minutes. Plans live in process memory and disappear on restart. Keep link paths out of proxy logs. Before public deployment add OAuth, account-bound plan access, rate limits and device revocation.
+Custom URL schemes can be registered by other apps. If unsure about the handler for skymind://, open your trusted app directly and paste the HTTPS link. All incoming plans require review before any action. Native code accepts only supported operations from the bundled interface. Opening maps, calendars and other apps shares the selected details with them.
 
-## Native companion roadmap
+## Build
 
-1. Pair a phone with the user's account. Send a notification with an opaque task ID. Fetch and display the pending action only on the paired device.
-2. On iOS, expose supported SkyMind actions to Shortcuts with App Intents. Use EventKit for calendar actions and the system message composer for drafts.
-3. On Android, use documented intents for calendar insertion, maps and message composition. Check for a compatible app on the device.
-4. Track proposed, opened, confirmed and failed steps separately. Report completion only when verified. Require an explicit user action for sending or spending.
+Use Node.js 24. The companion UI build has no npm dependencies.
 
-Neither platform grants an ordinary app unrestricted control of every other app. Add capabilities through supported APIs and user permissions.
+- **iPhone, iOS 17 or newer.** Run `node mobile/build.mjs` from the repository root. Open `mobile/ios/SkyMind.xcodeproj` in Xcode on macOS. Select the SkyMind target, set your signing team and a unique bundle identifier, then run on a paired phone. The simulator workflow builds an unsigned simulator target only. A device build needs Apple signing.
+- **Android 8 or newer with a current Android System WebView.** Install JDK 17 or 21, the Android 35 platform, build tools 35.0.0 and zip. Set ANDROID_HOME and run `bash mobile/android/build.sh` in a Bash environment. The development APK is written to `mobile/out/SkyMind.apk`. Keep the generated local test key private. Use a separate protected release key for distribution.
+- **Tests.** Run `npm ci` and `npm test` to exercise both the hosted MCP handler and the original local demo. The mobile tests cover all six action types, Unicode, time validation and unsupported requests.
+- **Hosted worker.** Set SITE_URL to the HTTPS origin of your private Site and run `node mobile/build.mjs`. Use `mobile/out/worker.mjs` as the Worker entry point with the mcp capability enabled. The hosting layer must enforce sign-in and access for the page and /mcp. The handler assumes this check has already happened. Do not expose this worker on an unauthenticated host.
+
+## Local development demo
+
+The original three-action demo is still available via `npm start` on http://127.0.0.1:3000/. It uses a separate in-memory server and ten-minute links. This local demo has no authentication. Keep it on loopback. For the current mobile interface and hosted tool, use the source under `mobile/`.
+
+## Device checks before release
+
+Verify cold and warm link launches, cancel and confirm in each system composer, missing mail or calendar apps, daylight saving transitions, and the return path from ChatGPT. Confirm that simply opening a plan never sends, dials or saves anything. Test with sample details on both platforms.
