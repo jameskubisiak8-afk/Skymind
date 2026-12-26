@@ -239,7 +239,7 @@ final class PhoneController: UIViewController, AVSpeechSynthesizerDelegate, WKSc
                 parts.scheme = "mailto"
                 parts.path = email
                 parts.queryItems = [URLQueryItem(name: "subject", value: item["subject"] as? String), URLQueryItem(name: "body", value: text)]
-                open(parts?.url)
+                open(parts.url)
                 return
             }
             let mail = MFMailComposeViewController()
